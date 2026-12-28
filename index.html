@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screen time quest</title>
+<meta name="claude:search" content="A personal screen time game. Each day adds points to spend on movies, shows, gaming or scrolling minutes, and finishing projects earns more points and XP. Red neon lines on black show a small ship flying toward the next level gate, above lists of projects, rewards, prizes and history. Also a habit tracker, chore chart, token economy or life RPG.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Oxanium:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f6eeee;--mute:#b39a9c;--line:#3d1015;--soft:#0c0304;--main:#ff2438;--on:#000;--aqua:#f6eeee;--px:Oxanium,"Segoe UI",system-ui,sans-serif;--glow:0 0 14px #ff243866}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font:600 28px/1.05 var(--px)}
+.wrap{max-width:1160px;margin:auto;padding-inline:max(16px,4vw)}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 16px;border:1px solid var(--main);border-radius:3px;background:var(--main);color:var(--on);cursor:pointer;transition:box-shadow .15s,background .15s}
+button:hover:not(:disabled){box-shadow:var(--glow)}
+button.alt{background:none;color:var(--ink);border-color:#8f1b27}button.alt:hover:not(:disabled){border-color:var(--main)}button:disabled{background:none;border-color:var(--line);color:var(--mute);cursor:default}
+:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#top{position:relative;height:320px;overflow:hidden}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:relative;display:flex;justify-content:space-between;gap:16px;padding-top:16px}
+#hud h1{font:600 16px Figtree,system-ui,sans-serif}
+#bal{font:600 80px/1 var(--px);display:block;color:var(--main);text-shadow:0 0 22px #ff243880}
+#hud div:last-child{text-align:right}#lvl{font:600 30px/1.1 var(--px);display:block}
+#xpbar{height:4px;background:var(--line)}#xpbar i{display:block;height:100%;background:var(--main);box-shadow:0 0 12px var(--main);transition:width .5s}
+#note{padding:10px 0;font-weight:600}
+</style>
+<header id="top"><svg id="scene" aria-hidden="true"></svg>
+<div class="wrap" id="hud"><div><h1>Screen time quest</h1><span id="bal">–</span><span id="balnote">Loading your points</span></div>
+<div><span id="lvl">Level –</span><span id="xpt"></span></div></div></header>
+<div id="xpbar" role="progressbar" aria-label="XP to next level" aria-valuemin="0" aria-valuemax="100"><i style="width:0"></i></div>
+<div class="wrap"><p id="note" role="status" hidden></p></div>
+
+<style>
+#timers{border-bottom:1px solid var(--main);background:#16040a}#timers:empty{display:none}
+.tm{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:14px}
+.tm b{font:600 40px/1 var(--px);min-width:3.2em;color:var(--main);font-variant-numeric:tabular-nums}.tm span{flex:1 1 120px;font-weight:600}
+.tm button{background:none;color:var(--ink)}
+</style>
+<section id="timers" aria-label="Running timers"></section>
+
+<style>
+#cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px clamp(24px,5vw,64px);padding-block:32px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row .n{flex:1;overflow-wrap:anywhere;font-weight:600;line-height:1.3}.row .n small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.row button{flex:none}.row .e,.chips .e{background:none;border-color:transparent;box-shadow:none!important;color:var(--mute);padding:8px 6px;font-size:14px;font-weight:400;text-decoration:underline}
+.row .p{min-width:76px;font:600 18px var(--px)}
+.done .n{color:var(--mute)}.done .n span{text-decoration:line-through}
+.spend .p{background:none;color:var(--ink)}.spend .p:disabled{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+</style>
+<main class="wrap">
+<div id="cols">
+<section><div class="hd"><h2>Earn</h2><button id="addP" class="alt">Add project</button></div><div id="plist"></div></section>
+<section class="spend"><div class="hd"><h2>Spend</h2><button id="addR" class="alt">Add reward</button></div><div id="rlist"></div></section>
+</div></main>
+
+<style>
+#weekband{background:var(--soft);border-block:1px solid var(--line);padding-block:32px}
+#week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:16px}
+.day{text-align:center;font-size:13px;line-height:1.35}.day .b{height:90px;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid #6b1a24;margin-bottom:6px}
+.day i{width:36%;max-width:26px;background:var(--main)}.day i+i{background:none;border:1px solid var(--ink);border-bottom:0}.day i[style="height:0%"]{display:none}
+.day.now .b{border-color:var(--main);box-shadow:0 8px 10px -9px var(--main)}.day.now strong{text-decoration:underline}
+.day span{display:block;color:var(--mute)}
+#low{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px clamp(24px,5vw,64px);padding-block:32px 48px}
+</style>
+<section id="weekband"><div class="wrap"><div class="hd"><h2>This week</h2><button id="setB" class="alt">Settings</button></div><p id="resetnote"></p><div id="week"></div><p class="mute" style="margin-top:10px">Left bar is points earned, daily points included. Right bar is points spent.</p></div></section>
+<div class="wrap" id="low">
+<section><div class="hd"><h2>Level prizes</h2><button id="addZ" class="alt">Add prize</button></div><p id="nextbonus" style="margin-bottom:10px"></p><div id="zlist"></div></section>
+<section><div class="hd"><h2>History</h2></div><div id="hist"></div><button id="more" class="alt" hidden>Show more</button></section>
+</div>
+
+<style>
+dialog{border:1px solid var(--main);border-radius:4px;box-shadow:0 0 40px #ff243840;padding:22px;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000c}
+dialog form{display:grid;gap:14px}label{display:grid;gap:5px;font-weight:600}
+input,select{font:16px Figtree,system-ui,sans-serif;min-height:46px;padding:8px 12px;border:1px solid #8f1b27;border-radius:3px;background:var(--soft);color:var(--ink);width:100%}
+.act{display:flex;flex-wrap:wrap;gap:8px}.act .del{margin-left:auto;background:none;border-color:transparent;color:#ff8a94}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:14px;background:#0c0304;color:var(--ink);border:1px solid var(--main);box-shadow:var(--glow);padding:8px 10px 8px 18px;border-radius:6px;font-weight:600;min-height:56px;z-index:5}
+#toast button{background:none;border-color:transparent;color:inherit;text-decoration:underline}
+</style>
+<dialog id="dP" aria-labelledby="dPt"><form method="dialog"><h2 id="dPt">Project</h2>
+<label>What is it?<input id="pN" required maxlength="80" autocomplete="off"></label>
+<label>Points it earns<input id="pP" type="number" min="1" max="1000" step="1" required inputmode="numeric"></label>
+<label>How often<select id="pR"><option value="once">One time only</option><option value="daily">Repeats every day</option><option value="weekly">Repeats every week</option><option value="any">Any time, as often as I like</option></select></label>
+<div class="act"><button>Save</button><button type="button" class="alt x">Cancel</button><button type="button" class="del">Delete</button></div></form></dialog>
+<dialog id="dR" aria-labelledby="dRt"><form method="dialog"><h2 id="dRt">Reward</h2>
+<label>What is it?<input id="rN" required maxlength="80" autocomplete="off"></label>
+<label>How it is priced<select id="rK"><option value="item">Fixed price, like a movie</option><option value="min">By the minute, like gaming</option></select></label>
+<label id="rCl">Price in points<input id="rC" type="number" min="1" max="10000" step="1" inputmode="numeric"></label>
+<label id="rMl">Minutes you get for 1 point<input id="rM" type="number" min="0.25" max="60" step="0.25" inputmode="decimal"></label>
+<div class="act"><button>Save</button><button type="button" class="alt x">Cancel</button><button type="button" class="del">Delete</button></div></form></dialog>
+<dialog id="dZ" aria-labelledby="dZt"><form method="dialog"><h2 id="dZt">Level prize</h2>
+<label>What do you get?<input id="zN" required maxlength="80" autocomplete="off"></label>
+<label>Unlocks at level<input id="zL" type="number" min="2" max="200" step="1" required inputmode="numeric"></label>
+<div class="act"><button>Save</button><button type="button" class="alt x">Cancel</button><button type="button" class="del">Delete</button></div></form></dialog>
+<dialog id="dM" aria-labelledby="dMt"><form method="dialog"><h2 id="dMt">Minutes</h2>
+<label>How many minutes?<input id="mM" type="number" min="1" max="1440" step="1" required inputmode="numeric"></label>
+<div class="act" id="mQ"></div><p id="mC" role="status"></p>
+<div class="act"><button id="mGo">Start timer</button><button type="button" class="alt x">Cancel</button></div></form></dialog>
+<dialog id="dS" aria-labelledby="dSt"><form method="dialog"><h2 id="dSt">Settings</h2>
+<label>Points each day<input id="sD" type="number" min="0" max="1000" step="1" required inputmode="numeric"></label>
+<label>Points reset at the start of<select id="sW"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+<p class="mute">A new daily amount starts today. Earlier days keep the old one.</p>
+<p class="mute">Your points are saved on this device only. Save a backup now and then.</p>
+<div class="act"><button type="button" class="alt" id="bkS">Save backup</button><button type="button" class="alt" id="bkL">Restore backup</button><input type="file" id="bkF" accept=".json,application/json" hidden></div>
+<div class="act"><button>Save</button><button type="button" class="alt x">Cancel</button></div></form></dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<script>
+/* saves everything on this device */
+{
+const KEY='screen-time-quest',M={fromCache:false,hasPendingWrites:false},L=new Set();
+const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+const FIRST={'config/main':{start:today,weekStart:1,rates:[{d:today,p:60}]},'rewards/movie':{n:'Movie',kind:'item',c:60,t:1},'rewards/show':{n:'Show',kind:'item',c:20,t:2},'rewards/games':{n:'Video games',kind:'min',m:1,t:3},'rewards/scroll':{n:'Scrolling',kind:'min',m:1,t:4}};
+let D;const load=()=>{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null};
+D=load();if(!D){D=FIRST;localStorage.setItem(KEY,JSON.stringify(D))}
+const fire=()=>L.forEach(f=>f()),commit=n=>{localStorage.setItem(KEY,JSON.stringify(n));D=n;fire()};
+const obj=v=>v&&typeof v==='object'&&!Array.isArray(v),merge=(a,b)=>{const o={...a};for(const k in b)o[k]=obj(b[k])?merge(obj(o[k])?o[k]:{},b[k]):b[k];return o};
+const snap=p=>({id:p.split('/')[1],exists:p in D,data:()=>D[p],metadata:M}),sub=g=>{L.add(g);g();return()=>L.delete(g)};
+const doc=p=>({get:async()=>snap(p),set:async d=>commit({...D,[p]:d}),update:async d=>{if(!(p in D))throw{code:'invalid_argument'};commit({...D,[p]:merge(D[p],d)})},delete:async()=>{const n={...D};delete n[p];commit(n)},onSnapshot:f=>sub(()=>f(snap(p)))});
+const collection=c=>({onSnapshot:f=>sub(()=>f({docs:Object.keys(D).filter(k=>k.startsWith(c+'/')).map(snap),metadata:M}))});
+window.claude={use:async()=>({doc,collection})};
+addEventListener('storage',e=>{if(e.key===KEY){D=load()||FIRST;fire()}});
+window.backup={text:()=>JSON.stringify(D),restore(t){const n=JSON.parse(t);if(!obj(n)||!obj(n['config/main'])||!Object.entries(n).every(([k,v])=>/^(config|rewards|projects|prizes|log)\/[\w-]+$/.test(k)&&obj(v)))throw 0;commit(n)}};
+navigator.storage?.persist?.().catch(()=>{});
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=(v,d=0)=>Number.isFinite(+v)?+v:d,pts=n=>n+(Math.abs(n)===1?' point':' points');
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const plus=(k,n)=>{const d=day(k);d.setDate(d.getDate()+n);return key(d)};
+const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const BONUS=20,total=l=>25*(l-1)*(l+2);
+const REP={once:'One time',daily:'Every day',weekly:'Every week',any:'Any time'};
+const START=[['Make the bed',5],['Wash the dishes',10],['30 minute workout',20],['Tidy one room',15],['Read 20 pages',10],['Do the laundry',15]];
+const S={cfg:null,projects:[],rewards:[],prizes:[],log:[]},months=new Set(),fresh=new Set();
+let db=null,busy=false,shown=12,edit=null,V=null,last='',dead=false;
+const live=()=>db&&!dead&&fresh.size===5;
+
+function weekOf(k,ws){const d=day(k);return plus(k,-((d.getDay()-ws+7)%7))}
+function calc(){
+  const c=S.cfg||{},today=key(new Date()),ws=num(c.weekStart,1),w0=weekOf(today,ws),start=c.start||today;
+  const rates=(c.rates||[{d:start,p:60}]).slice().sort((a,b)=>a.d<b.d?-1:1);
+  const rate=k=>{let p=num(rates[0]?.p,60);for(const r of rates)if(r.d<=k)p=num(r.p);return p};
+  const log=S.log.filter(e=>!e.x).sort((a,b)=>a.t-b.t);
+  let xp=0,lv=1;const all=[];
+  for(const e of log){all.push(e);if(e.k==='earn'){xp+=num(e.p);while(xp>=total(lv+1)){lv++;all.push({k:'bonus',n:'Reached level '+lv,p:BONUS,d:e.d,t:e.t})}}}
+  const days=[];let bal=0;
+  for(let i=0;i<7;i++){const k=plus(w0,i),o={k,inn:0,out:0,future:k>today};
+    if(k>=start&&k<=today)o.inn+=rate(k);
+    for(const e of all)if(e.d===k){if(e.k==='spend')o.out+=num(e.p);else o.inn+=num(e.p)}
+    bal+=o.inn-o.out;days.push(o)}
+  return{today,ws,w0,xp,lv,all,days,bal,rate:rate(today)}
+}
+const isDone=p=>S.log.some(e=>!e.x&&e.k==='earn'&&e.r===p.id&&(p.rep==='once'||(p.rep==='daily'&&e.d===V.today)||(p.rep==='weekly'&&e.d>=V.w0)));
+const doneBefore=p=>p.rep==='once'&&S.log.some(e=>!e.x&&e.r===p.id&&e.k==='earn'&&e.d<V.today);
+
+function render(){
+  V=calc();last=V.today;const ok=live(),off=ok?'':' disabled',a=document.activeElement?.id;
+  if(S.cfg||ok){
+    $('bal').textContent=V.bal;$('balnote').textContent=(Math.abs(V.bal)===1?'point':'points')+' to spend';
+    const lo=total(V.lv),hi=total(V.lv+1),pc=(V.xp-lo)/(hi-lo);
+    $('lvl').textContent='Level '+V.lv;$('xpt').textContent=(V.xp-lo)+' of '+(hi-lo)+' XP';
+    $('xpbar').firstElementChild.style.width=pc*100+'%';$('xpbar').setAttribute('aria-valuenow',Math.round(pc*100));draw(pc,V.lv);
+    $('nextbonus').textContent='Every new level pays '+BONUS+' bonus points. Level '+(V.lv+1)+' is '+(hi-V.xp)+' XP away.';
+    const dn=new Date(day(plus(V.w0,7))).toLocaleDateString(undefined,{weekday:'long'}),left=V.days.filter(d=>d.future).length;
+    $('resetnote').textContent='You get '+pts(V.rate)+' a day. Unspent points carry over until they reset at the start of '+dn+(left?', '+(left+1)+' days left including today.':'. Today is the last day to use them.');
+  }
+  const ps=S.projects.filter(p=>!doneBefore(p)).map(p=>({...p,dn:isDone(p)})).sort((x,y)=>x.dn-y.dn||x.t-y.t);
+  $('plist').innerHTML=ps.map(p=>{const c=S.log.filter(e=>!e.x&&e.r===p.id&&e.d===V.today).length;
+    return`<div class="row${p.dn?' done':''}"><div class="n"><span>${esc(p.n)}</span><small>${REP[p.rep]||''}${p.rep==='any'&&c?', done '+c+' today':''}</small></div><button class="e" id="ep${esc(p.id)}" data-a="editP" data-i="${esc(p.id)}" aria-label="Edit ${esc(p.n)}"${off}>Edit</button><button class="e" id="xp${esc(p.id)}" data-a="delP" data-i="${esc(p.id)}" aria-label="Remove ${esc(p.n)}"${off}>Remove</button><button class="p" id="gp${esc(p.id)}" data-a="earn" data-i="${esc(p.id)}" aria-label="Finish ${esc(p.n)} for ${num(p.p)} points"${p.dn?' disabled':off}>${p.dn?'Done':'+'+num(p.p)}</button></div>`}).join('')
+    +(ok&&!S.cfg?.noTips&&S.projects.length<4?`<p${S.projects.length?' hidden':''}>Add the things you want to get done and what each is worth. Or start with a few of these:</p><div class="chips">${START.map((s,i)=>S.projects.some(p=>p.n===s[0])?'':`<button class="alt" id="st${i}" data-a="start" data-i="${i}">${s[0]} +${s[1]}</button>`).join('')}<button class="e" id="hideTips" data-a="hideTips">Hide suggestions</button></div>`:ok&&!ps.length?'<p>Nothing here right now. Tap Add project to make your own.</p>':'');
+  const rs=S.rewards.slice().sort((x,y)=>x.t-y.t);
+  $('rlist').innerHTML=rs.map(r=>{const m=r.kind==='min',short=m?V.bal<1:V.bal<num(r.c);
+    const sub=m?'1 point is '+num(r.m)+(num(r.m)===1?' minute':' minutes'):short&&ok?'You need '+(num(r.c)-V.bal)+' more':pts(num(r.c));
+    return`<div class="row"><div class="n">${esc(r.n)}<small>${sub}</small></div><button class="e" id="er${esc(r.id)}" data-a="editR" data-i="${esc(r.id)}" aria-label="Edit ${esc(r.n)}"${off}>Edit</button><button class="p" id="gr${esc(r.id)}" data-a="spend" data-i="${esc(r.id)}" aria-label="Spend points on ${esc(r.n)}"${short?' disabled':off}>${m?'Pick time':'−'+num(r.c)}</button></div>`}).join('')||(ok?'<p>Add what you spend points on, such as a movie or gaming minutes.</p>':'');
+  const mx=Math.max(1,...V.days.flatMap(d=>[d.inn,d.out]));
+  $('week').innerHTML=V.days.map(d=>`<div class="day${d.k===V.today?' now':''}"><div class="b"><i style="height:${d.inn/mx*100}%"></i><i style="height:${d.out/mx*100}%"></i></div><strong>${day(d.k).toLocaleDateString(undefined,{weekday:'short'})}</strong><span>${d.future?'':'+'+d.inn}</span><span>${d.future?'':'−'+d.out}</span></div>`).join('');
+  $('zlist').innerHTML=S.prizes.slice().sort((x,y)=>x.lv-y.lv).map(z=>{const un=V.lv>=num(z.lv);
+    return`<div class="row${z.got?' done':''}"><div class="n"><span>${esc(z.n)}</span><small>Level ${num(z.lv)}</small></div><button class="e" id="ez${esc(z.id)}" data-a="editZ" data-i="${esc(z.id)}" aria-label="Edit ${esc(z.n)}"${off}>Edit</button><button id="gz${esc(z.id)}" data-a="claim" data-i="${esc(z.id)}"${un&&!z.got?off:' disabled'}>${z.got?'Claimed':un?'Claim':'Locked'}</button></div>`}).join('')||(ok?'<p class="mute">Set a real treat for a level you want to reach, like a new game at level 5.</p>':'');
+  const h=V.all.slice().reverse();
+  $('hist').innerHTML=h.slice(0,shown).map(e=>`<div class="row"><div class="n">${esc(e.n)}<small>${e.d===V.today?'Today':day(e.d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}${e.m?', '+num(e.m)+' min':''}</small></div><b>${e.k==='spend'?'−':'+'}${num(e.p)}</b>${e.k==='bonus'?'':`<button class="e" id="u${esc(e.id)}" data-a="undo" data-i="${esc(e.id)}" aria-label="Undo ${esc(e.n)}"${off}>Undo</button>`}</div>`).join('')||(ok?'<p class="mute">Everything you earn and spend shows up here, and you can undo any of it.</p>':'');
+  $('more').hidden=h.length<=shown;
+  for(const b of['addP','addR','addZ','setB'])$(b).disabled=!ok;
+  timers(true);
+  if(a&&a!==document.activeElement?.id&&!document.querySelector('dialog[open]'))$(a)?.focus({preventScroll:true});
+}
+const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+let rang=new Set(),ac=null;
+function beep(){try{for(let i=0;i<3;i++){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=[523,659,784][i];g.gain.value=.08;o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.18);o.stop(ac.currentTime+i*.18+.15)}}catch{}}
+function timers(full){
+  const T=S.log.filter(e=>!e.x&&(e.end||e.left)),now=Date.now();
+  if(full)$('timers').innerHTML=T.map(e=>{const up=e.end&&e.end<=now;return`<div class="wrap tm"><b data-t="${esc(e.id)}"></b><span>${esc(e.n)}${up?' time is up':e.left?' is paused':''}</span>${up?`<button id="tk${esc(e.id)}" data-a="tdone" data-i="${esc(e.id)}">OK</button>`:`<button id="tp${esc(e.id)}" data-a="tpause" data-i="${esc(e.id)}">${e.left?'Resume':'Pause'}</button><button id="ts${esc(e.id)}" data-a="tstop" data-i="${esc(e.id)}">Stop and refund the rest</button>`}</div>`}).join('');
+  let title='Screen time quest';
+  for(const e of T){const l=e.left||e.end-now,el=document.querySelector(`[data-t="${CSS.escape(e.id)}"]`);if(el)el.textContent=fmt(l);
+    if(l>0)title=fmt(l)+' '+e.n;
+    else if(!rang.has(e.id)){rang.add(e.id);title='Time is up';if(!full){beep();timers(true);return}}else title='Time is up'}
+  document.title=title;
+}
+setInterval(()=>{if(key(new Date())!==last&&last)render();else timers(false)},1000);
+
+/* neon scene: the ship's place on the line is the XP progress */
+let sc=[0,1];
+function draw(pc,lv){
+  sc=[pc,lv];const el=$('scene'),W=el.clientWidth,H=el.clientHeight;if(!W)return;
+  const R='#ff2438',ln=(d,w,o,c=R)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const neon=(d,w=2)=>ln(d,w+12,.08)+ln(d,w+6,.18)+ln(d,w,1)+ln(d,w*.35,.9,'#ffd5d9');
+  const hz=H-78;let s='',g='';
+  for(let i=-14;i<=14;i++)g+=`M${W/2+i*W*.045} ${hz}L${W/2+i*W*.2} ${H}`;
+  for(const k of[.08,.2,.38,.64])g+=`M0 ${hz+78*k}H${W}`;
+  s+=ln(g,1,.28);
+  const ridge=(a,k,ph)=>{let d='';for(let i=0;i<=24;i++)d+=(i?'L':'M')+(W*i/24).toFixed(1)+' '+(hz-a*(.35+.65*Math.abs(Math.sin(i*k+ph)))*(i%2?1:.55)).toFixed(1);return d};
+  s+=ln(ridge(74,.42,.5),1,.25)+ln(ridge(44,.7,2),1,.45)+ln(`M0 ${hz}H${W}`,1,.8);
+  const x0=30,x1=W-46,X=t=>x0+(x1-x0)*t,Y=t=>H-40-(H-190)*t*t*(3-2*t);
+  const line=(a,b)=>{let d='';for(let i=0;i<=40;i++){const t=a+(b-a)*i/40;d+=(i?'L':'M')+X(t).toFixed(1)+' '+Y(t).toFixed(1)}return d};
+  s+=ln(line(pc,1),1.5,.55)+(pc>0?neon(line(0,pc),2.5):'');
+  for(let i=1;i<10;i++)if(i/10>pc+.04){const x=X(i/10),y=Y(i/10);s+=`<path d="M${x} ${y-5}l5 5-5 5-5-5z" fill="#000" stroke="${R}" stroke-width="1.5"/>`}
+  const gx=X(1),gy=Y(1),hex=q=>{let d='';for(let i=0;i<6;i++)d+=(i?'L':'M')+(gx+q*Math.cos(i*Math.PI/3)).toFixed(1)+' '+(gy+q*Math.sin(i*Math.PI/3)).toFixed(1);return d+'z'};
+  s+=`<path d="${hex(26)}" fill="#000"/>`+neon(hex(26),2)+`<text x="${gx}" y="${gy+7}" text-anchor="middle" fill="#f6eeee" style="font:600 20px var(--px)">${lv+1}</text>`;
+  const t=Math.min(pc,.9),e=.01,an=Math.atan2(Y(t+e)-Y(t),X(t+e)-X(t))*180/Math.PI,ship='M18 0L-12 -11L-6 0L-12 11z';
+  s+=`<g transform="translate(${X(t)} ${Y(t)}) rotate(${an})"><path d="${ship}" fill="#000"/>${neon(ship,2)}${ln('M-6 0H8',1.5,1,'#f6eeee')}</g>`;
+  el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.innerHTML=s;
+}
+const sceneRO=new ResizeObserver(()=>draw(...sc));sceneRO.observe($('scene'));
+
+/* saving */
+function note(t){$('note').hidden=!t;$('note').textContent=t||''}
+let tt;function toast(t,undo){clearTimeout(tt);const b=$('toast');b.hidden=false;b.firstElementChild.textContent=t;b.lastElementChild.hidden=!undo;b.lastElementChild.onclick=()=>{b.hidden=true;undo()};tt=setTimeout(()=>b.hidden=true,7000)}
+async function save(fn){
+  if(busy||!live())return false;busy=true;
+  try{await fn();return true}
+  catch(e){toast(e?.code==='quota_exceeded'?'Storage is full, so that was not saved.':'That did not save. Check your connection and try again.');return false}
+  finally{busy=false}
+}
+const putLog=async(id,d,o)=>{const m=d.slice(0,7),ref=db.doc('log/'+m);if(months.has(m))await ref.update({e:{[id]:o}});else{const g=await ref.get();if(g.exists)await ref.update({e:{[id]:o}});else await ref.set({e:{[id]:o}});months.add(m)}};
+const patch=(e,o)=>save(()=>putLog(e.id,e.d,o));
+const add=(o)=>{const id=uid(),d=key(new Date());return save(()=>putLog(id,d,{...o,d,t:Date.now()})).then(ok=>ok&&{id,d})};
+const find=(l,i)=>S[l].find(x=>x.id===i);
+const undoer=e=>()=>patch(e,{x:1}).then(ok=>ok&&toast('Undone.'));
+const remove=async(c,i)=>{const o=find(c,i);if(!o)return false;const{id,...body}=o,ok=await save(()=>db.doc(c+'/'+id).delete());if(ok)toast('Removed '+o.n+'.',()=>save(()=>db.doc(c+'/'+id).set(body)));return ok};
+const A={
+  async earn(i){const p=find('projects',i);if(!p||isDone(p))return;const was=V.lv,xp=V.xp+num(p.p);const e=await add({k:'earn',n:p.n,p:num(p.p),r:p.id});if(!e)return;let l=was;while(xp>=total(l+1))l++;toast(l>was?`Level ${l}! You also get ${BONUS*(l-was)} bonus points.`:`${p.n}: +${num(p.p)}`,undoer(e))},
+  async spend(i){const r=find('rewards',i);if(!r)return;if(r.kind==='min')return openMin(r);if(V.bal<num(r.c))return;const e=await add({k:'spend',n:r.n,p:num(r.c),r:r.id});if(e)toast('Enjoy: '+r.n,undoer(e))},
+  undo(i){const e=find('log',i);if(e)undoer(e)()},
+  claim(i){const z=find('prizes',i);if(z)save(()=>db.doc('prizes/'+i).update({got:V.today})).then(ok=>ok&&toast('Claimed: '+z.n,()=>save(()=>db.doc('prizes/'+i).update({got:''}))))},
+  start(i){const[n,p]=START[i];save(()=>db.doc('projects/'+uid()).set({n,p,rep:n==='Do the laundry'?'weekly':'daily',t:Date.now()}))},
+  tdone(i){const e=find('log',i);if(e)patch(e,{end:0,left:0})},
+  tpause(i){const e=find('log',i);if(!e)return;const n=Date.now();patch(e,e.left?{end:n+e.left,left:0}:{left:Math.max(1,e.end-n),end:0})},
+  tstop(i){const e=find('log',i);if(!e)return;const l=Math.floor((e.left||e.end-Date.now())/60000),m=Math.max(0,num(e.m)-Math.max(0,l)),p=Math.min(num(e.p),Math.ceil(m/num(e.q,1)));patch(e,{end:0,left:0,m,p}).then(ok=>ok&&toast('Refunded '+pts(num(e.p)-p)+'.'))},
+  delP(i){remove('projects',i)},
+  hideTips(){const set=v=>save(()=>S.cfg?db.doc('config/main').update({noTips:v}):db.doc('config/main').set({start:V.today,weekStart:1,rates:[{d:V.today,p:60}],noTips:v}));set(true).then(ok=>ok&&toast('Suggestions hidden.',()=>set(false)))},
+  editP(i){openP(find('projects',i))},editR(i){openR(find('rewards',i))},editZ(i){openZ(find('prizes',i))}
+};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b&&!b.disabled){try{ac=ac||new AudioContext();ac.resume()}catch{}A[b.dataset.a](b.dataset.i)}});
+
+/* dialogs */
+const show=(d,o,t)=>{edit=o?.id||null;$(d).querySelector('h2').textContent=t;const x=$(d).querySelector('.del');if(x)x.hidden=!edit;$(d).showModal()};
+function openP(o){$('pN').value=o?.n||'';$('pP').value=o?.p??10;$('pR').value=o?.rep||'once';show('dP',o,o?'Edit project':'New project')}
+function openR(o){$('rN').value=o?.n||'';$('rK').value=o?.kind||'item';$('rC').value=o?.c??20;$('rM').value=o?.m??1;kind();show('dR',o,o?'Edit reward':'New reward')}
+function openZ(o){$('zN').value=o?.n||'';$('zL').value=o?.lv??V.lv+1;show('dZ',o,o?'Edit prize':'New prize')}
+const kind=()=>{const m=$('rK').value==='min';$('rCl').hidden=m;$('rMl').hidden=!m;$('rC').required=!m;$('rM').required=m;$('rC').disabled=m;$('rM').disabled=!m};$('rK').onchange=kind;
+function openMin(r){const mx=Math.floor(V.bal*num(r.m,1));$('mM').value=Math.min(30,mx);$('mQ').innerHTML=[...new Set([15,30,60,mx])].filter(x=>x<=mx).sort((a,b)=>a-b).map(x=>`<button type="button" class="alt" data-m="${x}">${x} min</button>`).join('');show('dM',r,r.n);cost()}
+function cost(){const r=find('rewards',edit);if(!r)return;const m=num($('mM').value),c=Math.ceil(m/num(r.m,1)),bad=c>V.bal||m<1;$('mC').textContent=c>V.bal?`That costs ${pts(c)} and you have ${V.bal}.`:`Costs ${pts(c)}, leaving ${V.bal-c}.`;$('mGo').disabled=bad;return c}
+$('mM').oninput=cost;$('mQ').onclick=e=>{const m=e.target.dataset.m;if(m){$('mM').value=m;cost()}};
+$('addP').onclick=()=>openP();$('addR').onclick=()=>openR();$('addZ').onclick=()=>openZ();
+$('setB').onclick=()=>{$('sD').value=V.rate;$('sW').value=V.ws;show('dS',null,'Settings')};
+$('more').onclick=()=>{shown+=30;render()};
+document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+const store=(col,o)=>{const id=edit;return save(()=>id?db.doc(col+'/'+id).update(o):db.doc(col+'/'+uid()).set({...o,t:Date.now()}))};
+const F={
+  dP:()=>store('projects',{n:$('pN').value.trim(),p:Math.round(num($('pP').value)),rep:$('pR').value}),
+  dR:()=>store('rewards',$('rK').value==='min'?{n:$('rN').value.trim(),kind:'min',m:num($('rM').value,1)}:{n:$('rN').value.trim(),kind:'item',c:Math.round(num($('rC').value))}),
+  dZ:()=>store('prizes',{n:$('zN').value.trim(),lv:Math.round(num($('zL').value))}),
+  dM:async()=>{const r=find('rewards',edit),c=cost(),m=Math.round(num($('mM').value));if(!r||c>V.bal||m<1)return false;return add({k:'spend',n:r.n,p:c,m,q:num(r.m,1),r:r.id,end:Date.now()+m*60000,left:0})},
+  dS:()=>{const p=Math.round(num($('sD').value)),c=S.cfg||{},start=c.start||V.today,rates=(c.rates||[{d:start,p:60}]).filter(r=>r.d!==V.today||p===V.rate).map(r=>({...r}));if(p!==V.rate)rates.push({d:V.today,p});return save(()=>db.doc('config/main').set({...c,start,weekStart:+$('sW').value,rates}))}
+};
+for(const d in F)$(d).querySelector('form').onsubmit=async e=>{e.preventDefault();if(await F[d]())$(d).close()};
+for(const[d,c]of[['dP','projects'],['dR','rewards'],['dZ','prizes']])$(d).querySelector('.del').onclick=()=>remove(c,edit).then(ok=>ok&&$(d).close());
+
+/* an open dialog survives a page update */
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>{const d=document.querySelector('dialog[open]');return d?{d:d.id,edit,h:d.querySelector('h2').textContent,v:[...d.querySelectorAll('input,select')].map(e=>[e.id,e.value])}:{}});
+let back=null;const reopen=()=>{if(!back?.d||!live())return;const b=back;back=null;show(b.d,{id:b.edit},b.h);for(const[i,v]of b.v||[])if($(i))$(i).value=v;kind();if(b.d==='dM')cost()};
+hot?.ready?.(d=>{back=d;reopen()});
+
+$('bkS').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup.text()],{type:'application/json'}));a.download='screen-time-quest-backup-'+key(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('bkL').onclick=()=>$('bkF').click();
+$('bkF').onchange=async()=>{const f=$('bkF').files[0];if(!f)return;try{const old=backup.text();backup.restore(await f.text());$('dS').close();toast('Backup restored.',()=>backup.restore(old))}catch{$('dS').close();toast('That file is not a Screen time quest backup.')}$('bkF').value=''};
+
+/* loading */
+render();
+(async()=>{
+  const slow=setTimeout(()=>note('Still trying to reach your saved points. Nothing is lost.'),10000);
+  try{db=await window.claude?.use?.('db')??null}catch{db=null}
+  if(!db){clearTimeout(slow);note('Your saved points are not available here. Open this page while signed in to the Claude account that owns it.');return}
+  const got=(k,s)=>{if(!s.metadata?.fromCache){fresh.add(k);if(fresh.size===5){clearTimeout(slow);note('')}}render();reopen()};
+  const err=()=>{dead=true;clearTimeout(slow);note('Lost the connection to your saved points. Reload the page to continue.');render()};
+  db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():null;got('config',s)},err);
+  for(const c of['projects','rewards','prizes'])db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({...d.data(),id:d.id}));got(c,s)},err);
+  db.collection('log').onSnapshot(s=>{S.log=s.docs.flatMap(d=>Object.entries(d.data()?.e||{}).map(([id,e])=>({...e,id})));if(!s.metadata?.fromCache)s.docs.forEach(d=>months.add(d.id));got('log',s)},err);
+})();
+}
+</script></body></html>
